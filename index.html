@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15171C">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-title" content="Расписание">
+  <title>Расписание</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <style>:root {
+  color-scheme: dark;
+  font: 100%/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --background: #15171c;
+  --surface: #252830;
+  --text: #ffffff;
+  --muted: #b4b7c0;
+  --seminar: #83a8ff;
+  --lecture: #c4a0ff;
+  --other: #83d8b0;
+  --border: #383b43;
+  --active: #446b9d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 2px solid var(--seminar); outline-offset: 2px; }
+button:active { opacity: .8; }
+p, h1, h2, h3 { margin: 0; }
+.app {
+  max-width: 38rem;
+  margin-inline: auto;
+  padding: calc(1.1rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    calc(5.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+.header, .date-header, .schedule-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem;
+}
+.header { margin-bottom: 1rem; }
+h1 { font-size: clamp(1.6rem, 7.5vw, 2.2rem); line-height: 1.1; letter-spacing: -.04em; }
+h2 { font-size: 1.05rem; line-height: 1.25; }
+.button, .arrow {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: .7rem;
+  padding: .48rem .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.today-button { color: var(--seminar); }
+.week-control {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  column-gap: .5rem;
+  margin-bottom: .85rem;
+}
+.arrow { padding: 0; display: grid; place-items: center; }
+.icon svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.week-title { text-align: center; font-weight: 650; font-size: .95rem; }
+#week-range { color: var(--muted); font-size: .85rem; font-weight: 500; }
+
+.cycle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-bottom: .95rem; }
+.cycle-card {
+  min-width: 0;
+  background: var(--surface);
+  border-radius: .75rem;
+  padding: .48rem .68rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .1rem .45rem;
+}
+.cycle-name { font-size: .875rem; color: var(--accent); font-weight: 650; overflow-wrap: anywhere; }
+.cycle-number { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .27rem; margin-bottom: 1rem; }
+.day {
+  min-width: 0;
+  min-height: 53px;
+  border-radius: .65rem;
+  border: 1px solid transparent;
+  padding: .26rem 0;
+  background: var(--surface);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  line-height: 1.2;
+  gap: .16rem;
+  font-variant-numeric: tabular-nums;
+}
+.day span:first-child { color: var(--muted); font-size: .8rem; text-transform: capitalize; }
+.day span:last-child { font-size: .95rem; font-weight: 700; }
+.day.is-today { border-color: var(--seminar); }
+.day[aria-pressed="true"] { background: var(--active); }
+.day[aria-pressed="true"] span:first-child { color: var(--text); }
+
+.date-header { margin-bottom: .62rem; }
+.view-mode { display: flex; gap: 2px; border-radius: .65rem; background: var(--surface); padding: 2px; }
+.view-mode button {
+  min-height: 40px;
+  border-radius: .53rem;
+  padding: .25rem .55rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.view-mode button[aria-pressed="true"] { color: var(--text); background: var(--border); }
+.lesson-list { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.lesson {
+  display: grid;
+  grid-template-columns: 3rem 3px minmax(0, 1fr);
+  gap: .5rem;
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: .85rem;
+  padding: .6rem .68rem;
+  align-items: stretch;
+}
+.lesson.current { border-color: var(--other); }
+.lesson.next { border-color: var(--active); }
+.lesson-times {
+  display: grid;
+  gap: .12rem;
+  align-content: start;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: .875rem;
+}
+.lesson-times time + time { color: var(--muted); font-size: .8rem; font-weight: 500; }
+.lesson-line { width: 3px; border-radius: 2px; background: var(--accent); }
+.lesson-type { color: var(--accent); font-size: .8rem; font-weight: 650; }
+.lesson-title { font-size: 1rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; margin-top: .1rem; }
+.lesson-room, .lesson-status { color: var(--muted); font-size: .8rem; margin-top: .15rem; overflow-wrap: anywhere; }
+.lesson-status { font-weight: 650; }
+.lesson.current .lesson-status { color: var(--other); }
+.lesson.next .lesson-status { color: var(--seminar); }
+
+.empty { border: 1px solid var(--border); color: var(--muted); border-radius: .85rem; padding: .8rem; font-size: .9rem; }
+.week-group + .week-group { margin-top: .9rem; }
+.week-group h3 { font-size: .9rem; margin-bottom: .4rem; }
+.schedule-footer { margin-top: .65rem; align-items: flex-start; }
+.countdown { color: var(--muted); font-size: .8rem; align-self: center; font-variant-numeric: tabular-nums; }
+.tomorrow-button { margin-left: auto; }
+
+.cycle-details, .settings-group { display: grid; gap: .45rem; }
+.cycle-detail, .setting { background: var(--surface); padding: .75rem; border-radius: .75rem; overflow-wrap: anywhere; }
+.cycle-detail h2 { color: var(--accent); margin-bottom: .3rem; }
+.cycle-detail p, .setting p, .message { color: var(--muted); font-size: .85rem; }
+.cycle-detail p + p { margin-top: .25rem; }
+.settings-group + .settings-group { margin-top: 1.1rem; }
+.setting { display: flex; flex-wrap: wrap; gap: .5rem; }
+.message:empty { display: none; }
+
+.navigation {
+  position: fixed;
+  inset: auto 0 0;
+  background: var(--background);
+  border-top: 1px solid var(--border);
+  padding: .24rem max(.5rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.5rem, env(safe-area-inset-left));
+}
+.nav-inner { max-width: 38rem; margin-inline: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.nav-button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .17rem;
+  min-height: 48px;
+  padding: .25rem .15rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.nav-button[aria-current] { color: var(--seminar); }
+</style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="header">
+      <h1 id="page-title">Расписание</h1>
+      <button class="button today-button" id="today">Сегодня</button>
+    </header>
+
+    <section id="schedule-panel" aria-labelledby="page-title">
+      <div class="week-control">
+        <button class="arrow icon" id="previous" aria-label="Предыдущая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="week-title">
+          <div id="week-title"></div>
+          <div id="week-range"></div>
+        </div>
+        <button class="arrow icon" id="forward" aria-label="Следующая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <div class="cycle-grid" id="cycle-summary"></div>
+      <div class="days" id="days" role="group" aria-label="День недели"></div>
+      <section aria-labelledby="date-title">
+        <div class="date-header">
+          <h2 id="date-title"></h2>
+          <div class="view-mode" role="group" aria-label="Режим просмотра">
+            <button id="day-mode" aria-pressed="true">День</button>
+            <button id="week-mode" aria-pressed="false">Неделя</button>
+          </div>
+        </div>
+        <div id="schedule-list"></div>
+        <div class="schedule-footer">
+          <p id="countdown" class="countdown" hidden></p>
+          <button id="tomorrow" class="button tomorrow-button">Завтра</button>
+        </div>
+      </section>
+    </section>
+
+    <section id="cycles-panel" aria-labelledby="page-title" hidden>
+      <div id="cycle-details" class="cycle-details"></div>
+    </section>
+
+    <section id="settings-panel" aria-labelledby="page-title" hidden>
+      <div class="settings-group">
+        <h2>Данные</h2>
+        <div class="setting">
+          <div><strong>Условное расписание</strong><p>Версия <span id="version"></span> · <span id="time-zone"></span></p></div>
+        </div>
+        <div class="setting">
+          <button class="button" id="download">Скачать JSON</button>
+          <button class="button" id="share" hidden>Поделиться JSON</button>
+        </div>
+        <p class="message" id="export-status" role="status"></p>
+      </div>
+      <div class="settings-group">
+        <h2>Офлайн-режим</h2>
+        <div class="setting"><span id="offline-status" role="status">Подготовка файлов…</span></div>
+      </div>
+    </section>
+    <noscript>Для работы расписания включите JavaScript в Safari.</noscript>
+  </main>
+
+  <nav class="navigation" aria-label="Разделы">
+    <div class="nav-inner">
+      <button data-panel="schedule" class="nav-button icon" aria-current="page" aria-controls="schedule-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M7.5 3v5m9-5v5m-13 2.5h17m-13 4h2m5 0h2m-9 3h2"/></svg>
+        Расписание
+      </button>
+      <button data-panel="cycles" class="nav-button icon" aria-controls="cycles-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4l2 2m0 0V4m0 5h-5m5 4a8 8 0 0 1-14 4l-2-2m0 0v5m0-5h5"/></svg>
+        Циклы
+      </button>
+      <button data-panel="settings" class="nav-button icon" aria-controls="settings-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4m4 0h8M4 12h9m4 0h3M4 18h2m4 0h10M8 4v4m5 2v4m-7 2v4"/></svg>
+        Настройки
+      </button>
+    </div>
+  </nav>
+
+  <script type="module">const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+const formatters = new Map();
+
+function modulo(value, divisor) {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+// UTC is only a coordinate system for calendar dates, not the university time zone.
+function dayNumber(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new RangeError("Дата должна быть в формате ГГГГ-ММ-ДД.");
+  }
+  const timestamp = Date.parse(date + "T00:00:00Z");
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) {
+    throw new RangeError("Некорректная календарная дата.");
+  }
+  return timestamp / DAY_MS;
+}
+
+function addDays(date, days) {
+  return new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
+}
+
+function weekday(date) {
+  return modulo(dayNumber(date) + 3, 7) + 1;
+}
+
+function mondayOf(date) {
+  return addDays(date, 1 - weekday(date));
+}
+
+function cycleWeek(cycle, date) {
+  if (dayNumber(date) < dayNumber(cycle.startDate)) return null;
+  const weeks = (dayNumber(mondayOf(date)) - dayNumber(mondayOf(cycle.startDate))) / 7;
+  return modulo(weeks + (cycle.startWeek ?? 1) - 1, cycle.lengthWeeks) + 1;
+}
+
+function lessonsForDay(data, date) {
+  const dayOfWeek = weekday(date);
+  const weeks = new Map(data.cycles.map(cycle => [cycle.id, cycleWeek(cycle, date)]));
+  return data.lessons
+    .filter(lesson => lesson.weekday === dayOfWeek &&
+      (!lesson.cycleId || lesson.cycleWeeks.includes(weeks.get(lesson.cycleId))))
+    .sort((first, second) => first.start.localeCompare(second.start) ||
+      first.end.localeCompare(second.end) || first.id.localeCompare(second.id));
+}
+
+function localClock(timeZone, now = new Date()) {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB-u-ca-gregory-nu-latn", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+    });
+    formatters.set(timeZone, formatter);
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(now).map(part => [part.type, part.value]));
+  return {
+    date: [parts.year, parts.month, parts.day].join("-"),
+    time: [parts.hour, parts.minute].join(":"),
+    second: Number(parts.second)
+  };
+}
+
+function wallMinutes(time) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function wallTimestamp(date, time) {
+  return dayNumber(date) * DAY_MS + wallMinutes(time) * MINUTE_MS;
+}
+
+function lessonInstant(date, time, timeZone) {
+  const nominal = wallTimestamp(date, time);
+  const offsets = new Set([-2, 0, 2].map(days => {
+    const probe = nominal + days * DAY_MS;
+    const parts = localClock(timeZone, new Date(probe));
+    return wallTimestamp(parts.date, parts.time) - probe;
+  }));
+  const candidates = Array.from(offsets, offset => {
+    const instant = nominal - offset;
+    const parts = localClock(timeZone, new Date(instant));
+    return { instant, gap: wallTimestamp(parts.date, parts.time) - nominal };
+  });
+  // Use the first occurrence of a repeated time. Shift a skipped time forward by the DST gap.
+  const nearest = candidates.filter(candidate => candidate.gap >= 0)
+    .sort((first, second) => first.gap - second.gap || first.instant - second.instant)[0];
+  return nearest.instant;
+}
+
+function lessonStatus(data, now = new Date()) {
+  const today = localClock(data.timeZone, now).date;
+  const tomorrow = addDays(today, 1);
+  const nowMs = now.getTime();
+  const todaySlots = daySlots(today);
+  const active = todaySlots.find(slot => slot.startsAt <= nowMs && nowMs < slot.endsAt);
+  const next = todaySlots.find(slot => slot.startsAt > nowMs) ?? daySlots(tomorrow)[0];
+  return { today, active, next };
+
+  function daySlots(date) {
+    return lessonsForDay(data, date).map(lesson => ({
+      lesson, date,
+      startsAt: lessonInstant(date, lesson.start, data.timeZone),
+      endsAt: lessonInstant(date, lesson.end, data.timeZone)
+    })).sort((first, second) => first.startsAt - second.startsAt);
+  }
+}
+
+const APP_VERSION = "0.1.0";
+
+const demoSchedule = {
+  schemaVersion: 1,
+  timeZone: "Europe/Moscow",
+  cycles: [
+    { id: "seminars", name: "Семинары", startDate: "2026-11-30", startWeek: 1, lengthWeeks: 3, color: "#83A8FF" },
+    { id: "lectures", name: "Лекции", startDate: "2026-11-30", startWeek: 1, lengthWeeks: 2, color: "#C4A0FF" }
+  ],
+  lessons: [
+    { id: "lecture-1", title: "Фармакология", type: "Лекция", weekday: 1, start: "09:00", end: "10:30", room: "Ауд. 205", color: "#C4A0FF", cycleId: "lectures", cycleWeeks: [1] },
+    { id: "lecture-2", title: "Патологическая анатомия", type: "Лекция", weekday: 1, start: "09:00", end: "10:30", room: "Ауд. 205", color: "#C4A0FF", cycleId: "lectures", cycleWeeks: [2] },
+    { id: "practice-tue", title: "Практические навыки", type: "Практика", weekday: 2, start: "10:00", end: "11:30", room: "Ауд. 108", color: "#83D8B0" },
+    { id: "lecture-thu-1", title: "Фармакология", type: "Лекция", weekday: 4, start: "09:00", end: "10:30", room: "Ауд. 205", color: "#C4A0FF", cycleId: "lectures", cycleWeeks: [1] },
+    { id: "lecture-thu-2", title: "Патологическая анатомия", type: "Лекция", weekday: 4, start: "09:00", end: "10:30", room: "Ауд. 205", color: "#C4A0FF", cycleId: "lectures", cycleWeeks: [2] },
+    { id: "seminar-1", title: "Патофизиология", type: "Семинар", weekday: 4, start: "10:45", end: "12:15", room: "Ауд. 312", color: "#83A8FF", cycleId: "seminars", cycleWeeks: [1] },
+    { id: "seminar-2", title: "Микробиология", type: "Семинар", weekday: 4, start: "10:45", end: "12:15", room: "Ауд. 211", color: "#83A8FF", cycleId: "seminars", cycleWeeks: [2] },
+    { id: "seminar-3", title: "Пропедевтика внутренних болезней", type: "Семинар", weekday: 4, start: "10:45", end: "12:15", room: "Ауд. 310", color: "#83A8FF", cycleId: "seminars", cycleWeeks: [3] },
+    { id: "practice-thu", title: "Практические навыки", type: "Практика", weekday: 4, start: "13:00", end: "14:30", room: "Ауд. 108", color: "#83D8B0" },
+    { id: "practice-fri", title: "Практические навыки", type: "Практика", weekday: 5, start: "11:00", end: "12:30", room: "Ауд. 108", color: "#83D8B0" }
+  ]
+};
+
+function serializeSchedule(data) {
+  return JSON.stringify(data, null, 2) + "\n";
+}
+
+
+const byId = id => document.getElementById(id);
+const dateFormat = options => new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", ...options });
+const shortDay = dateFormat({ weekday: "short" });
+const dateHeading = dateFormat({ weekday: "long", day: "numeric", month: "long" });
+const dateWithYear = dateFormat({ day: "numeric", month: "long", year: "numeric" });
+const monthAndDay = dateFormat({ day: "numeric", month: "long" });
+const asCalendarDate = date => new Date(dayNumber(date) * 86_400_000);
+const initialDate = localClock(demoSchedule.timeZone).date;
+const state = { date: initialDate, today: initialDate, followToday: true, mode: "day", panel: "schedule" };
+const navButtons = [...document.querySelectorAll("[data-panel]")];
+const panelNames = { schedule: "Расписание", cycles: "Циклы", settings: "Настройки" };
+const downloadName = "raspisanie-demo.json";
+const backupText = serializeSchedule(demoSchedule);
+let displayedStatus = "";
+let cachedStatusMinute = -1;
+let status;
+
+function element(tag, className, content) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (content !== undefined) item.textContent = content;
+  return item;
+}
+
+function capitalization(text) {
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function rangeLabel(start) {
+  const end = addDays(start, 6);
+  const endLabel = dateWithYear.format(asCalendarDate(end));
+  if (start.slice(0, 7) === end.slice(0, 7)) return start.slice(8) * 1 + "–" + endLabel;
+  const startLabel = start.slice(0, 4) === end.slice(0, 4) ? monthAndDay : dateWithYear;
+  return startLabel.format(asCalendarDate(start)) + " — " + endLabel;
+}
+
+function displayCycleWeek(cycle, date) {
+  const week = cycleWeek(cycle, date);
+  return week === null ? "До начала" : week + " из " + cycle.lengthWeeks;
+}
+
+function renderCycles() {
+  const summary = demoSchedule.cycles.map(cycle => {
+    const card = element("div", "cycle-card");
+    card.style.setProperty("--accent", cycle.color);
+    card.append(element("span", "cycle-name", cycle.name),
+      element("span", "cycle-number", displayCycleWeek(cycle, state.date)));
+    return card;
+  });
+  byId("cycle-summary").replaceChildren(...summary);
+
+  const details = demoSchedule.cycles.map(cycle => {
+    const card = element("article", "cycle-detail");
+    card.style.setProperty("--accent", cycle.color);
+    card.append(element("h2", "", cycle.name),
+      element("p", "", "Текущая неделя · " + displayCycleWeek(cycle, state.today)),
+      element("p", "", "Начало · " + dateWithYear.format(asCalendarDate(cycle.startDate))),
+      element("p", "", "Длительность в неделях · " + cycle.lengthWeeks));
+    return card;
+  });
+  byId("cycle-details").replaceChildren(...details);
+}
+
+function renderDays(start) {
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(start, index);
+    const day = asCalendarDate(date);
+    const button = element("button", "day" + (date === state.today ? " is-today" : ""));
+    button.dataset.date = date;
+    button.setAttribute("aria-label", dateHeading.format(day));
+    button.setAttribute("aria-pressed", String(date === state.date));
+    if (date === state.today) button.setAttribute("aria-current", "date");
+    button.append(element("span", "", shortDay.format(day)), element("span", "", date.slice(8) * 1));
+    return button;
+  });
+  byId("days").replaceChildren(...days);
+}
+
+function lessonCard(lesson, date) {
+  const current = status.active?.date === date && status.active.lesson.id === lesson.id;
+  const next = status.next?.date === date && status.next.lesson.id === lesson.id;
+  const card = element("li", "lesson" + (current ? " current" : next ? " next" : ""));
+  card.style.setProperty("--accent", lesson.color);
+  const times = element("div", "lesson-times");
+  const start = element("time", "", lesson.start);
+  const end = element("time", "", lesson.end);
+  start.dateTime = lesson.start;
+  end.dateTime = lesson.end;
+  start.setAttribute("aria-label", "Начало в " + lesson.start);
+  end.setAttribute("aria-label", "Окончание в " + lesson.end);
+  times.append(start, end);
+
+  const details = element("div");
+  details.append(element("p", "lesson-type", lesson.type),
+    element("p", "lesson-title", lesson.title));
+  if (lesson.room) details.append(element("p", "lesson-room", lesson.room));
+  if (current || next) details.append(element("p", "lesson-status", current ? "Идёт сейчас" : "Следующая пара"));
+
+  const line = element("span", "lesson-line");
+  line.setAttribute("aria-hidden", "true");
+  card.append(times, line, details);
+  return card;
+}
+
+function dayList(date) {
+  const lessons = lessonsForDay(demoSchedule, date);
+  if (!lessons.length) {
+    return element("p", "empty", date === state.today ? "Сегодня нет занятий" : "Нет занятий");
+  }
+  const list = element("ul", "lesson-list");
+  list.append(...lessons.map(lesson => lessonCard(lesson, date)));
+  return list;
+}
+
+function renderList() {
+  const weekStart = mondayOf(state.date);
+  const list = byId("schedule-list");
+  byId("day-mode").setAttribute("aria-pressed", String(state.mode === "day"));
+  byId("week-mode").setAttribute("aria-pressed", String(state.mode === "week"));
+  if (state.mode === "day") {
+    byId("date-title").textContent = capitalization(dateHeading.format(asCalendarDate(state.date)));
+    list.replaceChildren(dayList(state.date));
+    return;
+  }
+
+  byId("date-title").textContent = "Вся неделя";
+  const groups = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(weekStart, index);
+    const group = element("section", "week-group");
+    group.append(element("h3", "", capitalization(dateHeading.format(asCalendarDate(date)))), dayList(date));
+    return group;
+  });
+  list.replaceChildren(...groups);
+}
+
+function updateCountdown(now) {
+  const countdown = byId("countdown");
+  const show = Boolean(status.next && (state.mode === "day"
+    ? state.date === status.next.date || state.date === state.today
+    : mondayOf(state.date) === mondayOf(status.next.date)));
+  countdown.hidden = !show;
+  if (!show) return;
+
+  const seconds = Math.max(1, Math.ceil((status.next.startsAt - now) / 1000));
+  const minutes = Math.ceil(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const duration = seconds < 60 ? seconds + " с" : hours
+    ? hours + " ч" + (minutes % 60 ? " " + minutes % 60 + " мин" : "")
+    : minutes + " мин";
+  const when = status.next.date === state.today ? "" : " завтра";
+  const text = "Следующая пара" + when + " через " + duration;
+  if (countdown.textContent !== text) countdown.textContent = text;
+}
+
+function renderSchedule() {
+  const weekStart = mondayOf(state.date);
+  const difference = (dayNumber(weekStart) - dayNumber(mondayOf(state.today))) / 7;
+  const relative = { "-1": "Прошлая неделя", "0": "Текущая неделя", "1": "Следующая неделя" };
+  byId("week-title").textContent = relative[difference] ?? "Выбранная неделя";
+  byId("week-range").textContent = rangeLabel(weekStart);
+  renderDays(weekStart);
+  renderCycles();
+  renderList();
+  updateCountdown(new Date());
+}
+
+function refresh(force = false) {
+  const now = new Date();
+  const minute = Math.floor(now.getTime() / 60_000);
+  if (force || minute !== cachedStatusMinute) {
+    cachedStatusMinute = minute;
+    status = lessonStatus(demoSchedule, now);
+    if (status.today !== state.today) {
+      state.today = status.today;
+      if (state.followToday) state.date = status.today;
+      force = true;
+    }
+  }
+  const statusKey = [status.active?.lesson.id, status.active?.date, status.next?.lesson.id, status.next?.date].join("/");
+  if (force) renderSchedule();
+  else if (displayedStatus !== statusKey) renderList();
+  displayedStatus = statusKey;
+  updateCountdown(now);
+}
+
+function openPanel(panel) {
+  state.panel = panel;
+  byId("page-title").textContent = panelNames[panel];
+  byId("today").hidden = panel !== "schedule";
+  for (const button of navButtons) {
+    const selected = button.dataset.panel === state.panel;
+    byId(button.dataset.panel + "-panel").hidden = !selected;
+    if (selected) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
+}
+
+function selectDate(date, followToday = false) {
+  state.date = date;
+  state.followToday = followToday;
+  refresh(true);
+}
+
+function changeWeek(amount) {
+  selectDate(addDays(mondayOf(state.date), amount * 7 + weekday(state.date) - 1));
+}
+
+byId("previous").addEventListener("click", () => changeWeek(-1));
+byId("forward").addEventListener("click", () => changeWeek(1));
+byId("today").addEventListener("click", () => {
+  state.mode = "day";
+  selectDate(localClock(demoSchedule.timeZone).date, true);
+});
+byId("tomorrow").addEventListener("click", () => {
+  state.mode = "day";
+  selectDate(addDays(localClock(demoSchedule.timeZone).date, 1));
+  window.scrollTo(0, 0);
+});
+byId("days").addEventListener("click", event => {
+  const button = event.target.closest("button[data-date]");
+  if (!button) return;
+  state.mode = "day";
+  const date = button.dataset.date;
+  selectDate(date);
+  byId("days").querySelector('[data-date="' + date + '"]').focus({ preventScroll: true });
+});
+byId("day-mode").addEventListener("click", () => { state.mode = "day"; renderList(); updateCountdown(new Date()); });
+byId("week-mode").addEventListener("click", () => { state.mode = "week"; renderList(); updateCountdown(new Date()); });
+for (const button of navButtons) button.addEventListener("click", () => openPanel(button.dataset.panel));
+
+const sampleFile = new File([backupText], downloadName, { type: "application/json" });
+byId("download").addEventListener("click", () => {
+  const link = element("a");
+  const url = URL.createObjectURL(sampleFile);
+  link.href = url;
+  link.download = downloadName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+});
+if (navigator.canShare?.({ files: [sampleFile] })) {
+  byId("share").hidden = false;
+  byId("share").addEventListener("click", async () => {
+    byId("export-status").textContent = "";
+    try {
+      await navigator.share({ files: [sampleFile] });
+    } catch (error) {
+      if (error.name !== "AbortError") byId("export-status").textContent = "Файл можно сохранить кнопкой «Скачать JSON».";
+    }
+  });
+}
+byId("version").textContent = APP_VERSION;
+byId("time-zone").textContent = "Москва";
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh(true);
+});
+window.addEventListener("pageshow", () => refresh(true));
+refresh(true);
+setInterval(() => { if (!document.hidden) refresh(); }, 1000);
+
+const offlineStatus = byId("offline-status");
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    offlineStatus.textContent = "Готово к работе без сети";
+  });
+  navigator.serviceWorker.register("./sw.js").then(async () => {
+    await navigator.serviceWorker.ready;
+    offlineStatus.textContent = navigator.serviceWorker.controller
+      ? "Готово к работе без сети" : "Файлы сохранены. Для офлайн-доступа откройте приложение заново.";
+  }).catch(() => {
+    offlineStatus.textContent = "Подготовка не удалась. Проверьте соединение и откройте приложение снова.";
+  });
+} else {
+  offlineStatus.textContent = "Для настройки офлайн-режима откройте приложение по HTTPS.";
+}
+</script>
+</body>
+</html>
