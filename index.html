@@ -234,9 +234,11 @@ h2 { font-size: 1.05rem; line-height: 1.25; }
       <div class="settings-group">
         <h2>Данные</h2>
         <div class="setting">
-          <div><strong>Условное расписание</strong><p>Версия <span id="version"></span> · <span id="time-zone"></span></p></div>
+          <div><strong id="data-name">Условное расписание</strong><p>Версия <span id="version"></span> · <span id="time-zone"></span></p></div>
         </div>
         <div class="setting">
+          <button class="button" id="import-schedule">Импорт JSON</button>
+          <input type="file" accept=".json,application/json" id="import-file" hidden>
           <button class="button" id="download">Скачать JSON</button>
           <button class="button" id="share" hidden>Поделиться JSON</button>
         </div>
@@ -309,7 +311,7 @@ function lessonsForDay(data, date) {
   const dayOfWeek = weekday(date);
   const weeks = new Map(data.cycles.map(cycle => [cycle.id, cycleWeek(cycle, date)]));
   return data.lessons
-    .filter(lesson => lesson.weekday === dayOfWeek &&
+    .filter(lesson => lesson.date != null ? lesson.date === date : lesson.weekday === dayOfWeek &&
       (!lesson.cycleId || lesson.cycleWeeks.includes(weeks.get(lesson.cycleId))))
     .sort((first, second) => first.start.localeCompare(second.start) ||
       first.end.localeCompare(second.end) || first.id.localeCompare(second.id));
@@ -377,7 +379,7 @@ function lessonStatus(data, now = new Date()) {
   }
 }
 
-const APP_VERSION = "0.1.0";
+const APP_VERSION = "0.2.0";
 
 const demoSchedule = {
   schemaVersion: 1,
@@ -405,6 +407,99 @@ function serializeSchedule(data) {
 }
 
 
+const SCHEDULE_FILE_LIMIT = 1024 * 1024;
+const timeFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const colorFormat = /^#[0-9A-Fa-f]{6}$/;
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function checkDate(date, context) {
+  try { dayNumber(date); } catch { throw new Error(context + " — некорректная дата."); }
+}
+
+function readSchedule(text) {
+  check(typeof text === "string" && text.length <= SCHEDULE_FILE_LIMIT, "Размер файла должен быть до 1 МБ.");
+  let data;
+  try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("Не удалось прочитать JSON."); }
+  check(data && data.schemaVersion === 1, "Эта версия формата расписания не поддерживается.");
+  check(typeof data.timeZone === "string", "Укажи часовой пояс.");
+  try { new Intl.DateTimeFormat("ru", { timeZone: data.timeZone }); } catch { throw new Error("Неизвестный часовой пояс."); }
+  check(Array.isArray(data.cycles) && Array.isArray(data.lessons), "В файле должны быть списки циклов и занятий.");
+  const cycles = new Map();
+  for (const [index, cycle] of data.cycles.entries()) {
+    const context = "Цикл " + (index + 1);
+    check(cycle && typeof cycle.id === "string" && cycle.id.trim() && !cycles.has(cycle.id), context + " — неверный или повторный ID.");
+    check(typeof cycle.name === "string" && cycle.name.trim() && colorFormat.test(cycle.color), context + " — проверь название и цвет.");
+    checkDate(cycle.startDate, context);
+    check(Number.isSafeInteger(cycle.lengthWeeks) && cycle.lengthWeeks >= 1, context + " — проверь число недель.");
+    const startWeek = cycle.startWeek ?? 1;
+    check(Number.isSafeInteger(startWeek) && startWeek >= 1 && startWeek <= cycle.lengthWeeks, context + " — проверь первую активную неделю.");
+    cycles.set(cycle.id, cycle);
+  }
+  const ids = new Set();
+  for (const [index, lesson] of data.lessons.entries()) {
+    const context = "Занятие " + (index + 1);
+    check(lesson && typeof lesson.id === "string" && lesson.id.trim() && !ids.has(lesson.id), context + " — неверный или повторный ID.");
+    ids.add(lesson.id);
+    check(typeof lesson.title === "string" && lesson.title.trim() && typeof lesson.type === "string" && lesson.type.trim(), context + " — проверь название и тип.");
+    check(colorFormat.test(lesson.color), context + " — некорректный цвет.");
+    check(lesson.room == null || typeof lesson.room === "string", context + " — аудитория должна быть текстом.");
+    check(typeof lesson.start === "string" && typeof lesson.end === "string" &&
+      timeFormat.test(lesson.start) && timeFormat.test(lesson.end) && lesson.start < lesson.end, context + " — проверь время.");
+    if (lesson.date != null) {
+      checkDate(lesson.date, context);
+      check(lesson.cycleId == null, context + " — занятие на конкретную дату не входит в цикл.");
+      continue;
+    }
+    check(Number.isInteger(lesson.weekday) && lesson.weekday >= 1 && lesson.weekday <= 7, context + " — проверь день недели.");
+    if (lesson.cycleId != null) {
+      const cycle = cycles.get(lesson.cycleId);
+      check(cycle && Array.isArray(lesson.cycleWeeks) && lesson.cycleWeeks.length &&
+        lesson.cycleWeeks.every(week => Number.isInteger(week) && week >= 1 && week <= cycle.lengthWeeks), context + " — проверь цикл и недели.");
+    }
+  }
+  return data;
+}
+
+const SCHEDULE_DB_NAME = "study-timetable";
+const ACTIVE_SCHEDULE_KEY = "active-schedule";
+
+function openScheduleDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(SCHEDULE_DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("schedules");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function scheduleTransaction(mode, action) {
+  const database = await openScheduleDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction("schedules", mode);
+      const request = action(transaction.objectStore("schedules"));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Не удалось сохранить расписание."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+function loadSavedSchedule() {
+  return scheduleTransaction("readonly", store => store.get(ACTIVE_SCHEDULE_KEY));
+}
+
+function saveSchedule(text) {
+  return scheduleTransaction("readwrite", store => store.put(text, ACTIVE_SCHEDULE_KEY));
+}
+
+
+
+let scheduleData = demoSchedule;
 const byId = id => document.getElementById(id);
 const dateFormat = options => new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", ...options });
 const shortDay = dateFormat({ weekday: "short" });
@@ -412,12 +507,10 @@ const dateHeading = dateFormat({ weekday: "long", day: "numeric", month: "long" 
 const dateWithYear = dateFormat({ day: "numeric", month: "long", year: "numeric" });
 const monthAndDay = dateFormat({ day: "numeric", month: "long" });
 const asCalendarDate = date => new Date(dayNumber(date) * 86_400_000);
-const initialDate = localClock(demoSchedule.timeZone).date;
+const initialDate = localClock(scheduleData.timeZone).date;
 const state = { date: initialDate, today: initialDate, followToday: true, mode: "day", panel: "schedule" };
 const navButtons = [...document.querySelectorAll("[data-panel]")];
 const panelNames = { schedule: "Расписание", cycles: "Циклы", settings: "Настройки" };
-const downloadName = "raspisanie-demo.json";
-const backupText = serializeSchedule(demoSchedule);
 let displayedStatus = "";
 let cachedStatusMinute = -1;
 let status;
@@ -447,7 +540,7 @@ function displayCycleWeek(cycle, date) {
 }
 
 function renderCycles() {
-  const summary = demoSchedule.cycles.map(cycle => {
+  const summary = scheduleData.cycles.map(cycle => {
     const card = element("div", "cycle-card");
     card.style.setProperty("--accent", cycle.color);
     card.append(element("span", "cycle-name", cycle.name),
@@ -456,7 +549,7 @@ function renderCycles() {
   });
   byId("cycle-summary").replaceChildren(...summary);
 
-  const details = demoSchedule.cycles.map(cycle => {
+  const details = scheduleData.cycles.map(cycle => {
     const card = element("article", "cycle-detail");
     card.style.setProperty("--accent", cycle.color);
     card.append(element("h2", "", cycle.name),
@@ -510,7 +603,7 @@ function lessonCard(lesson, date) {
 }
 
 function dayList(date) {
-  const lessons = lessonsForDay(demoSchedule, date);
+  const lessons = lessonsForDay(scheduleData, date);
   if (!lessons.length) {
     return element("p", "empty", date === state.today ? "Сегодня нет занятий" : "Нет занятий");
   }
@@ -576,7 +669,7 @@ function refresh(force = false) {
   const minute = Math.floor(now.getTime() / 60_000);
   if (force || minute !== cachedStatusMinute) {
     cachedStatusMinute = minute;
-    status = lessonStatus(demoSchedule, now);
+    status = lessonStatus(scheduleData, now);
     if (status.today !== state.today) {
       state.today = status.today;
       if (state.followToday) state.date = status.today;
@@ -617,11 +710,11 @@ byId("previous").addEventListener("click", () => changeWeek(-1));
 byId("forward").addEventListener("click", () => changeWeek(1));
 byId("today").addEventListener("click", () => {
   state.mode = "day";
-  selectDate(localClock(demoSchedule.timeZone).date, true);
+  selectDate(localClock(scheduleData.timeZone).date, true);
 });
 byId("tomorrow").addEventListener("click", () => {
   state.mode = "day";
-  selectDate(addDays(localClock(demoSchedule.timeZone).date, 1));
+  selectDate(addDays(localClock(scheduleData.timeZone).date, 1));
   window.scrollTo(0, 0);
 });
 byId("days").addEventListener("click", event => {
@@ -636,30 +729,73 @@ byId("day-mode").addEventListener("click", () => { state.mode = "day"; renderLis
 byId("week-mode").addEventListener("click", () => { state.mode = "week"; renderList(); updateCountdown(new Date()); });
 for (const button of navButtons) button.addEventListener("click", () => openPanel(button.dataset.panel));
 
-const sampleFile = new File([backupText], downloadName, { type: "application/json" });
+function scheduleFile() {
+  const name = scheduleData === demoSchedule ? "raspisanie-demo.json" : "raspisanie.json";
+  return new File([serializeSchedule(scheduleData)], name, { type: "application/json" });
+}
+
+function showSchedule(data) {
+  scheduleData = data;
+  byId("data-name").textContent = data === demoSchedule ? "Условное расписание" : "Моё расписание";
+  byId("time-zone").textContent = data.timeZone === "Europe/Moscow" ? "Москва" : data.timeZone;
+  state.mode = "day";
+  selectDate(localClock(data.timeZone).date, true);
+}
+
+const fileInput = byId("import-file");
+const importButton = byId("import-schedule");
+const dataStatus = byId("export-status");
+importButton.disabled = true;
+importButton.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  fileInput.value = "";
+  if (!file) return;
+  importButton.disabled = true;
+  try {
+    if (file.size > SCHEDULE_FILE_LIMIT) throw new Error("Размер файла должен быть до 1 МБ.");
+    const text = await file.text();
+    const imported = readSchedule(text);
+    try { await saveSchedule(text); } catch { throw new Error("Не удалось сохранить файл на устройстве."); }
+    showSchedule(imported);
+    dataStatus.textContent = "Загружено занятий · " + imported.lessons.length;
+  } catch (error) {
+    dataStatus.textContent = error.message;
+  } finally {
+    importButton.disabled = false;
+  }
+});
+
+loadSavedSchedule().then(text => {
+  if (text) showSchedule(readSchedule(text));
+}).catch(() => {
+  dataStatus.textContent = "Не удалось загрузить сохранённое расписание.";
+}).finally(() => { importButton.disabled = false; });
+
 byId("download").addEventListener("click", () => {
   const link = element("a");
-  const url = URL.createObjectURL(sampleFile);
+  const file = scheduleFile();
+  const url = URL.createObjectURL(file);
   link.href = url;
-  link.download = downloadName;
+  link.download = file.name;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 });
-if (navigator.canShare?.({ files: [sampleFile] })) {
+if (navigator.canShare?.({ files: [scheduleFile()] })) {
   byId("share").hidden = false;
   byId("share").addEventListener("click", async () => {
     byId("export-status").textContent = "";
     try {
-      await navigator.share({ files: [sampleFile] });
+      await navigator.share({ files: [scheduleFile()] });
     } catch (error) {
       if (error.name !== "AbortError") byId("export-status").textContent = "Файл можно сохранить кнопкой «Скачать JSON».";
     }
   });
 }
 byId("version").textContent = APP_VERSION;
-byId("time-zone").textContent = "Москва";
+byId("time-zone").textContent = scheduleData.timeZone === "Europe/Moscow" ? "Москва" : scheduleData.timeZone;
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh(true);
 });
