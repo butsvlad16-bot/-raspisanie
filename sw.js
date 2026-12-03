@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = "study-timetable:" + scope + ":";
-const cacheName = prefix + "0.2.0";
+const cacheName = prefix + "0.3.0";
 const assetNames = ["index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const assets = assetNames.map(name => new URL(name, scope).href);
 const indexUrl = assets[0];

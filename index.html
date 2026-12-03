@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#15171C">
+  <meta name="theme-color" content="#10141C">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-title" content="Расписание">
   <title>Расписание</title>
@@ -13,156 +13,162 @@
   <style>:root {
   color-scheme: dark;
   font: 100%/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --background: #15171c;
-  --surface: #252830;
-  --text: #ffffff;
-  --muted: #b4b7c0;
-  --seminar: #83a8ff;
-  --lecture: #c4a0ff;
-  --other: #83d8b0;
-  --border: #383b43;
-  --active: #446b9d;
+  --background: #10141c;
+  --surface: #252e40;
+  --surface-soft: #1c2534;
+  --text: #f7f9ff;
+  --muted: #bac4d5;
+  --accent-blue: #a4c6ff;
+  --active: #3d5275;
+  --border: #ffffff23;
+  --focus: #a4c6ff;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--text);
-}
-button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-button:focus-visible { outline: 2px solid var(--seminar); outline-offset: 2px; }
+body { margin: 0; background: var(--background); color: var(--text); }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:active { opacity: .8; }
+button:disabled { opacity: .55; cursor: default; }
 p, h1, h2, h3 { margin: 0; }
+
 .app {
-  max-width: 38rem;
+  max-width: 37rem;
   margin-inline: auto;
-  padding: calc(1.1rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    calc(5.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: calc(1.15rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    calc(6rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 .header, .date-header, .schedule-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: .6rem;
+  gap: .65rem;
 }
-.header { margin-bottom: 1rem; }
-h1 { font-size: clamp(1.6rem, 7.5vw, 2.2rem); line-height: 1.1; letter-spacing: -.04em; }
-h2 { font-size: 1.05rem; line-height: 1.25; }
+.header { margin-bottom: 1.05rem; }
+h1 { font-size: clamp(1.65rem, 8.5vw, 2.55rem); font-weight: 730; line-height: 1.04; letter-spacing: -.052em; }
+h2 { font-size: 1.12rem; line-height: 1.2; }
+
 .button, .arrow {
   min-height: 44px;
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: .7rem;
-  padding: .48rem .75rem;
+  border-radius: .8rem;
+  padding: .45rem .78rem;
   font-size: .875rem;
-  font-weight: 600;
+  font-weight: 630;
 }
-.today-button { color: var(--seminar); }
+.today-button, .tomorrow-button { flex: none; border-radius: 3rem; color: var(--accent-blue); }
+
+.calendar-surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.45rem;
+  padding: .55rem .68rem .7rem;
+  margin-bottom: 1.15rem;
+}
 .week-control {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  column-gap: .5rem;
-  margin-bottom: .85rem;
+  gap: .4rem;
+  margin-bottom: .4rem;
 }
-.arrow { padding: 0; display: grid; place-items: center; }
+.arrow { padding: 0; border-color: transparent; background: transparent; display: grid; place-items: center; color: var(--accent-blue); }
 .icon svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.week-title { text-align: center; font-weight: 650; font-size: .95rem; }
-#week-range { color: var(--muted); font-size: .85rem; font-weight: 500; }
+.week-title { text-align: center; font-weight: 690; font-size: .95rem; line-height: 1.24; }
+#week-range { color: var(--muted); font-size: .82rem; font-weight: 500; margin-top: .16rem; }
 
-.cycle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-bottom: .95rem; }
-.cycle-card {
-  min-width: 0;
-  background: var(--surface);
-  border-radius: .75rem;
-  padding: .48rem .68rem;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .1rem .45rem;
-}
-.cycle-name { font-size: .875rem; color: var(--accent); font-weight: 650; overflow-wrap: anywhere; }
-.cycle-number { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .27rem; margin-bottom: 1rem; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .08rem; }
 .day {
   min-width: 0;
-  min-height: 53px;
-  border-radius: .65rem;
+  min-height: 62px;
+  border-radius: 1rem;
   border: 1px solid transparent;
-  padding: .26rem 0;
-  background: var(--surface);
+  padding: .24rem 0 .33rem;
+  background: transparent;
   display: grid;
   justify-items: center;
   align-content: center;
-  line-height: 1.2;
-  gap: .16rem;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  gap: .23rem;
 }
-.day span:first-child { color: var(--muted); font-size: .8rem; text-transform: capitalize; }
-.day span:last-child { font-size: .95rem; font-weight: 700; }
-.day.is-today { border-color: var(--seminar); }
-.day[aria-pressed="true"] { background: var(--active); }
-.day[aria-pressed="true"] span:first-child { color: var(--text); }
+.day-label { color: var(--muted); font-size: .75rem; text-transform: capitalize; }
+.day-number { font-size: 1.14rem; font-weight: 670; font-variant-numeric: tabular-nums; }
+.day-marker { width: 4px; height: 4px; border-radius: 50%; }
+.day-marker.has-lessons { background: var(--accent-blue); }
+.day.is-today .day-number { color: var(--accent-blue); }
+.day[aria-pressed="true"] { border-color: #aacbff42; background: var(--active); }
+.day[aria-pressed="true"] .day-label { color: var(--text); }
 
-.date-header { margin-bottom: .62rem; }
-.view-mode { display: flex; gap: 2px; border-radius: .65rem; background: var(--surface); padding: 2px; }
+.cycle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .36rem;
+  border-top: 1px solid var(--border);
+  padding-top: .55rem;
+  margin: .4rem .18rem 0;
+}
+.cycle-grid:empty { display: none; }
+.cycle-card {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: end;
+  padding: 0 .35rem;
+}
+.cycle-card:nth-child(even) { border-left: 1px solid var(--border); padding-left: .68rem; }
+.cycle-name { font-size: .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.cycle-number { font-size: 1rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.date-header { margin-bottom: .66rem; align-items: center; }
+#date-title { font-size: clamp(1.12rem, 5.7vw, 1.8rem); letter-spacing: -.032em; min-width: 0; font-weight: 720; }
+.view-mode { display: flex; flex: none; gap: 2px; border-radius: .8rem; background: var(--surface-soft); padding: 2px; }
 .view-mode button {
   min-height: 40px;
-  border-radius: .53rem;
-  padding: .25rem .55rem;
+  border-radius: .68rem;
+  padding: .25rem .52rem;
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: .8rem;
+  font-size: .78rem;
   font-weight: 650;
 }
-.view-mode button[aria-pressed="true"] { color: var(--text); background: var(--border); }
-.lesson-list { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.view-mode button[aria-pressed="true"] { color: var(--text); background: var(--active); }
+
+.lesson-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 1.32rem; overflow: hidden; }
 .lesson {
   display: grid;
-  grid-template-columns: 3rem 3px minmax(0, 1fr);
-  gap: .5rem;
-  background: var(--surface);
-  border: 1px solid transparent;
-  border-radius: .85rem;
-  padding: .6rem .68rem;
-  align-items: stretch;
+  grid-template-columns: 3.25rem 3px minmax(0, 1fr);
+  gap: .65rem;
+  padding: .78rem .8rem;
+  align-items: center;
+  min-height: 64px;
 }
-.lesson.current { border-color: var(--other); }
-.lesson.next { border-color: var(--active); }
-.lesson-times {
-  display: grid;
-  gap: .12rem;
-  align-content: start;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  font-size: .875rem;
-}
-.lesson-times time + time { color: var(--muted); font-size: .8rem; font-weight: 500; }
-.lesson-line { width: 3px; border-radius: 2px; background: var(--accent); }
-.lesson-type { color: var(--accent); font-size: .8rem; font-weight: 650; }
-.lesson-title { font-size: 1rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; margin-top: .1rem; }
-.lesson-room, .lesson-status { color: var(--muted); font-size: .8rem; margin-top: .15rem; overflow-wrap: anywhere; }
+.lesson + .lesson { border-top: 1px solid var(--border); }
+.lesson.current { background: #83d8b014; }
+.lesson.next { background: #a4c6ff15; }
+.lesson-times { display: grid; gap: .12rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 1rem; line-height: 1.15; }
+.lesson-times time + time { color: var(--muted); font-size: .79rem; font-weight: 500; }
+.lesson-line { align-self: stretch; min-height: 29px; width: 3px; border-radius: 3px; background: var(--accent); }
+.lesson-title { font-size: 1.025rem; font-weight: 680; line-height: 1.22; overflow-wrap: anywhere; letter-spacing: -.012em; }
+.lesson-meta { display: flex; flex-wrap: wrap; gap: .08rem .46rem; align-items: baseline; font-size: .79rem; margin-top: .25rem; overflow-wrap: anywhere; color: var(--muted); }
+.lesson-type { color: var(--accent); font-weight: 650; }
 .lesson-status { font-weight: 650; }
-.lesson.current .lesson-status { color: var(--other); }
-.lesson.next .lesson-status { color: var(--seminar); }
+.lesson.current .lesson-status { color: #9ce5c4; }
+.lesson.next .lesson-status { color: var(--accent-blue); }
 
-.empty { border: 1px solid var(--border); color: var(--muted); border-radius: .85rem; padding: .8rem; font-size: .9rem; }
-.week-group + .week-group { margin-top: .9rem; }
-.week-group h3 { font-size: .9rem; margin-bottom: .4rem; }
-.schedule-footer { margin-top: .65rem; align-items: flex-start; }
+.empty { background: var(--surface); color: var(--muted); border: 1px solid var(--border); border-radius: 1.3rem; padding: 1.1rem; font-size: .95rem; }
+.week-group + .week-group { margin-top: 1rem; }
+.week-group h3 { color: var(--muted); font-size: .9rem; margin: 0 .3rem .45rem; }
+.schedule-footer { margin-top: .66rem; align-items: flex-start; }
 .countdown { color: var(--muted); font-size: .8rem; align-self: center; font-variant-numeric: tabular-nums; }
 .tomorrow-button { margin-left: auto; }
 
-.cycle-details, .settings-group { display: grid; gap: .45rem; }
-.cycle-detail, .setting { background: var(--surface); padding: .75rem; border-radius: .75rem; overflow-wrap: anywhere; }
+.cycle-details, .settings-group { display: grid; gap: .5rem; }
+.cycle-detail, .setting { background: var(--surface); padding: .9rem; border: 1px solid var(--border); border-radius: 1.1rem; overflow-wrap: anywhere; }
 .cycle-detail h2 { color: var(--accent); margin-bottom: .3rem; }
-.cycle-detail p, .setting p, .message { color: var(--muted); font-size: .85rem; }
+.cycle-detail p, .setting p, .message { color: var(--muted); font-size: .88rem; }
 .cycle-detail p + p { margin-top: .25rem; }
 .settings-group + .settings-group { margin-top: 1.1rem; }
 .setting { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -171,25 +177,28 @@ h2 { font-size: 1.05rem; line-height: 1.25; }
 .navigation {
   position: fixed;
   inset: auto 0 0;
-  background: var(--background);
+  background: #18202eea;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-top: 1px solid var(--border);
-  padding: .24rem max(.5rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.5rem, env(safe-area-inset-left));
+  padding: .3rem max(.55rem, env(safe-area-inset-right)) max(.35rem, env(safe-area-inset-bottom)) max(.55rem, env(safe-area-inset-left));
 }
-.nav-inner { max-width: 38rem; margin-inline: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.nav-inner { max-width: 37rem; margin-inline: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; }
 .nav-button {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: .17rem;
+  gap: .15rem;
   min-height: 48px;
   padding: .25rem .15rem;
+  border-radius: .85rem;
   color: var(--muted);
   background: transparent;
   border: 0;
-  font-size: .75rem;
-  font-weight: 600;
+  font-size: .76rem;
+  font-weight: 630;
 }
-.nav-button[aria-current] { color: var(--seminar); }
+.nav-button[aria-current] { color: var(--accent-blue); background: #a4c6ff17; }
 </style>
 </head>
 <body>
@@ -200,16 +209,18 @@ h2 { font-size: 1.05rem; line-height: 1.25; }
     </header>
 
     <section id="schedule-panel" aria-labelledby="page-title">
-      <div class="week-control">
-        <button class="arrow icon" id="previous" aria-label="Предыдущая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <div class="week-title">
-          <div id="week-title"></div>
-          <div id="week-range"></div>
+      <div class="calendar-surface">
+        <div class="week-control">
+          <button class="arrow icon" id="previous" aria-label="Предыдущая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+          <div class="week-title">
+            <div id="week-title"></div>
+            <div id="week-range"></div>
+          </div>
+          <button class="arrow icon" id="forward" aria-label="Следующая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         </div>
-        <button class="arrow icon" id="forward" aria-label="Следующая неделя"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="days" id="days" role="group" aria-label="День недели"></div>
+        <div class="cycle-grid" id="cycle-summary"></div>
       </div>
-      <div class="cycle-grid" id="cycle-summary"></div>
-      <div class="days" id="days" role="group" aria-label="День недели"></div>
       <section aria-labelledby="date-title">
         <div class="date-header">
           <h2 id="date-title"></h2>
@@ -379,7 +390,7 @@ function lessonStatus(data, now = new Date()) {
   }
 }
 
-const APP_VERSION = "0.2.0";
+const APP_VERSION = "0.3.0";
 
 const demoSchedule = {
   schemaVersion: 1,
@@ -570,7 +581,10 @@ function renderDays(start) {
     button.setAttribute("aria-label", dateHeading.format(day));
     button.setAttribute("aria-pressed", String(date === state.date));
     if (date === state.today) button.setAttribute("aria-current", "date");
-    button.append(element("span", "", shortDay.format(day)), element("span", "", date.slice(8) * 1));
+    const marker = element("span", "day-marker" + (lessonsForDay(scheduleData, date).length ? " has-lessons" : ""));
+    marker.setAttribute("aria-hidden", "true");
+    button.append(element("span", "day-label", shortDay.format(day)),
+      element("span", "day-number", date.slice(8) * 1), marker);
     return button;
   });
   byId("days").replaceChildren(...days);
@@ -590,11 +604,12 @@ function lessonCard(lesson, date) {
   end.setAttribute("aria-label", "Окончание в " + lesson.end);
   times.append(start, end);
 
-  const details = element("div");
-  details.append(element("p", "lesson-type", lesson.type),
-    element("p", "lesson-title", lesson.title));
-  if (lesson.room) details.append(element("p", "lesson-room", lesson.room));
-  if (current || next) details.append(element("p", "lesson-status", current ? "Идёт сейчас" : "Следующая пара"));
+  const details = element("div", "lesson-details");
+  const metadata = element("div", "lesson-meta");
+  metadata.append(element("span", "lesson-type", lesson.type));
+  if (lesson.room) metadata.append(element("span", "lesson-room", lesson.room));
+  if (current || next) metadata.append(element("span", "lesson-status", current ? "Идёт сейчас" : "Следующая пара"));
+  details.append(element("p", "lesson-title", lesson.title), metadata);
 
   const line = element("span", "lesson-line");
   line.setAttribute("aria-hidden", "true");
